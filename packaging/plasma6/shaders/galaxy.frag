@@ -36,16 +36,21 @@ float fbm(vec2 p) {
     for(int i=0;i<2;i++){ v+=noise2(p)*a; p=p*2.03+vec2(17.1,9.2); a*=0.5; }
     return v;
 }
-vec3 mappedSphere(sampler2D tex, vec2 p) {
+vec3 mappedSphere(sampler2D tex, vec2 p, vec3 lightDir, float atmosphere) {
     float rr=dot(p,p);
     if(rr>1.0) return vec3(0.0);
     vec3 n=vec3(p.x,p.y,sqrt(max(0.0,1.0-rr)));
     vec2 st=vec2(atan(n.z,n.x)/(2.0*PI)+0.5,asin(clamp(n.y,-1.0,1.0))/PI+0.5);
     vec3 albedo=texture(tex,st).rgb;
-    vec3 lightDir=normalize(vec3(-0.42,0.22,0.88));
-    float diffuse=0.12+0.88*max(dot(n,lightDir),0.0);
+    lightDir=normalize(lightDir);
+    float ndotl=dot(n,lightDir);
+    float terminator=smoothstep(-0.08,0.22,ndotl);
+    float diffuse=0.08+0.92*terminator;
+    vec3 halfDir=normalize(lightDir+vec3(0.0,0.0,1.0));
+    float spec=pow(max(dot(n,halfDir),0.0),28.0)*terminator;
     float limb=smoothstep(0.0,0.18,1.0-rr);
-    return albedo*diffuse*limb;
+    float rim=pow(1.0-max(n.z,0.0),2.6)*(0.18+0.55*terminator)*atmosphere;
+    return (albedo*diffuse+vec3(spec)*0.22+vec3(0.28,0.48,0.95)*rim)*limb;
 }
 vec2 galactic(vec2 uv) {
     float a=-0.20;
@@ -146,7 +151,7 @@ void main() {
     vec2 sunPos=screenFromGalactic(sunGal);
     float sunDist=length(uv-sunPos);
     c+=vec3(1.0,0.38,0.10)*exp(-pow(sunDist/0.020,2.0))*0.48;
-    vec3 sunSurface=mappedSphere(sunTex,(uv-sunPos)/0.0095);
+    vec3 sunSurface=mappedSphere(sunTex,(uv-sunPos)/0.0095,vec3(-0.18,0.12,0.97),0.0);
     c=mix(c,c+sunSurface*1.5,step(sunDist,0.0095));
 
     // The solar system shares one orbital plane inclined 60 degrees to our view.
@@ -189,15 +194,17 @@ void main() {
             float pr=0.0038+float(j)*0.00048;
 
             vec2 local=(uv-pp)/pr;
+            vec3 lightDir=normalize(vec3(sunPos-pp,0.42));
+            float atmosphere=(j==2)?1.0:0.0;
             vec3 world=vec3(0.0);
-            if(j==0) world=mappedSphere(mercuryTex,local);
-            else if(j==1) world=mappedSphere(venusTex,local);
-            else if(j==2) world=mappedSphere(earthTex,local);
-            else if(j==3) world=mappedSphere(marsTex,local);
-            else if(j==4) world=mappedSphere(jupiterTex,local);
-            else if(j==5) world=mappedSphere(saturnTex,local);
-            else if(j==6) world=mappedSphere(uranusTex,local);
-            else world=mappedSphere(neptuneTex,local);
+            if(j==0) world=mappedSphere(mercuryTex,local,lightDir,atmosphere);
+            else if(j==1) world=mappedSphere(venusTex,local,lightDir,atmosphere);
+            else if(j==2) world=mappedSphere(earthTex,local,lightDir,atmosphere);
+            else if(j==3) world=mappedSphere(marsTex,local,lightDir,atmosphere);
+            else if(j==4) world=mappedSphere(jupiterTex,local,lightDir,atmosphere);
+            else if(j==5) world=mappedSphere(saturnTex,local,lightDir,atmosphere);
+            else if(j==6) world=mappedSphere(uranusTex,local,lightDir,atmosphere);
+            else world=mappedSphere(neptuneTex,local,lightDir,atmosphere);
             c+=world;
         }
     }

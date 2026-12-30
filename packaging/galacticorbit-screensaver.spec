@@ -62,6 +62,9 @@ SDL3/OpenGL preview executable.
 %attr(755,root,root) %{_libdir}/qt6/qml/org/zwiegnet/galacticorbit/geometry/libgalacticorbitgeometryplugin.so
 
 %changelog
+* Wed Dec 30 2026 Zwiegnet <programming@zwiegnet.com> - 0.1.0-24
+- Light textured planets from the Sun so the day-night terminator follows each orbit.
+- Add a soft terminator, specular highlight, and a thin Earth atmosphere rim.
 * Mon Nov 16 2026 Zwiegnet <programming@zwiegnet.com> - 0.1.0-23
 - Reduce Plasma lock-screen animation update cadence from approximately 30 to 15 FPS to lower sustained GPU load.
 - Preserve the shared monotonic clock and QML property bindings for synchronized displays.

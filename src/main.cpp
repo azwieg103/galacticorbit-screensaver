@@ -61,8 +61,15 @@ GLuint loadTexture(const std::string& path) {
 }
 
 void drawTexturedSphere(float x, float y, float radius, GLuint texture,
-                        float rotation, float tint = 1.0f) {
+                        float rotation, float lightX, float lightY, float lightZ,
+                        float tint = 1.0f, bool atmosphere = false) {
     if (!texture) return;
+    const float lightLen = std::sqrt(lightX * lightX + lightY * lightY + lightZ * lightZ);
+    if (lightLen > 0.0001f) {
+        lightX /= lightLen;
+        lightY /= lightLen;
+        lightZ /= lightLen;
+    }
     glEnable(GL_TEXTURE_2D);
     glBindTexture(GL_TEXTURE_2D, texture);
     glTexEnvi(GL_TEXTURE_ENV, GL_TEXTURE_ENV_MODE, GL_MODULATE);
@@ -81,8 +88,20 @@ void drawTexturedSphere(float x, float y, float radius, GLuint texture,
                 const float nx = std::cos(lat) * std::cos(lon);
                 const float ny = std::sin(lat);
                 const float nz = std::cos(lat) * std::sin(lon);
-                const float light = 0.22f + 0.78f * std::max(0.0f, nx * -0.42f + ny * 0.18f + nz * 0.89f);
-                glColor4f(tint * light, tint * light, tint * light, 1.0f);
+                const float ndotl = nx * lightX + ny * lightY + nz * lightZ;
+                const float terminator = std::clamp((ndotl + 0.10f) / 0.32f, 0.0f, 1.0f);
+                const float shade = terminator * terminator * (3.0f - 2.0f * terminator);
+                const float light = 0.09f + 0.91f * shade;
+                const float hx = lightX;
+                const float hy = lightY;
+                const float hz = lightZ + 1.0f;
+                const float hLen = std::sqrt(hx * hx + hy * hy + hz * hz);
+                const float spec = std::pow(std::max(0.0f, (nx * hx + ny * hy + nz * hz) / hLen), 26.0f) * shade;
+                const float rim = atmosphere ? std::pow(1.0f - std::max(nz, 0.0f), 2.4f) * (0.16f + 0.50f * shade) : 0.0f;
+                glColor4f(std::min(1.0f, tint * light + spec * 0.20f + rim * 0.18f),
+                          std::min(1.0f, tint * light + spec * 0.20f + rim * 0.28f),
+                          std::min(1.0f, tint * light + spec * 0.22f + rim * 0.48f),
+                          1.0f);
                 glTexCoord2f(u, row == 0 ? static_cast<float>(stack) / stacks
                                           : static_cast<float>(stack + 1) / stacks);
                 glVertex3f(x + radius * nx, y + radius * ny, radius * nz);
@@ -419,7 +438,7 @@ void drawSunAndPlanets(double time, double speed, float aspect, const std::array
     glColor4f(1.0f, 0.58f, 0.12f, 0.42f);
     circle(sunX, sunY, 0.022f, 64);
     drawTexturedSphere(sunX, sunY, 0.016f, textures[0],
-                       static_cast<float>(time * 0.035), 1.25f);
+                       static_cast<float>(time * 0.035), -0.18f, 0.12f, 0.97f, 1.25f);
     drawLabel("SUN", sunX + 0.024f, sunY + 0.022f, 0.0048f, 0.88f, true);
 
     struct PlanetData {
@@ -477,7 +496,8 @@ void drawSunAndPlanets(double time, double speed, float aspect, const std::array
         const GLuint texture = textures[std::min<std::size_t>(index + 1, textures.size() - 1)];
         if (texture) {
             drawTexturedSphere(px, py, pr, texture,
-                               static_cast<float>(time * p.speed * speed * 0.18), 1.0f);
+                               static_cast<float>(time * p.speed * speed * 0.18),
+                               sunX - px, sunY - py, 0.42f, 1.0f, index == 2);
         } else {
             glColor4f(p.r * 0.55f, p.g * 0.55f, p.b * 0.55f, 1.0f);
             circle(px, py, pr, 48);
